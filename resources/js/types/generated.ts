@@ -182,13 +182,7 @@ export type FeatureEvent =
     | 'print_invitation'
     | 'print_calibration';
 export type HealthCheck =
-    | 'storage'
-    | 'disk'
-    | 'database'
-    | 'redis'
-    | 'cache'
-    | 'queue'
-    | 'scheduler';
+    'storage' | 'disk' | 'database' | 'redis' | 'cache' | 'queue' | 'scheduler';
 export type HealthData = {
     readonly status: HealthStatus;
     readonly failing?: string[];
