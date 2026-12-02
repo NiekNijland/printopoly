@@ -45,7 +45,7 @@ final class OneModulePerDomainArchitectureTest extends TestCase
     public static function differentDomains(): iterable
     {
         yield 'a word that only starts the same' => [['Rate', 'Ratings', 'Returns', 'TaxReturns', 'Stock', 'Stockists']];
-        yield 'the modules of this project' => [['Editions', 'Print', 'Boxes', 'Photos', 'Accounts', 'Content', 'Analytics']];
+        yield 'the modules of this project' => [['Editions', 'Print', 'Boxes', 'Photos', 'Accounts', 'Content', 'Analytics', 'Health']];
         yield 'one module' => [['Print']];
     }
 
@@ -76,7 +76,7 @@ final class OneModulePerDomainArchitectureTest extends TestCase
             SourceSandbox::remove($root);
         }
 
-        self::assertSame(['Accounts', 'Analytics', 'Box', 'Boxes', 'Content', 'Editions', 'Photo', 'Photos', 'Print'], $domains);
+        self::assertSame(['Accounts', 'Analytics', 'Box', 'Boxes', 'Content', 'Editions', 'Health', 'Photo', 'Photos', 'Print'], $domains);
         self::assertSame(['Boxes overlaps Box', 'Photos overlaps Photo'], $findings);
     }
 

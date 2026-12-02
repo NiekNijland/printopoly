@@ -49,6 +49,12 @@ return [
         'edition_json_kilobytes' => (int) env('PRINTOPOLY_MAX_EDITION_JSON_KB', 2048),
     ],
 
+    'health' => [
+        'timeout_seconds' => 2,
+        'min_free_disk_megabytes' => 1024,
+        'heartbeat_stale_minutes' => 10,
+    ],
+
     'rate_limits' => [
         'pages_per_minute' => 600,
         'print_files_per_minute' => 300,
@@ -75,6 +81,7 @@ return [
         'share_image_per_minute' => 6,
         'share_image_poll_per_minute' => 120,
         'feature_count_per_minute' => 60,
+        'health_per_minute' => 30,
     ],
 
     // "Samen maken" (B123): a box that friends fill with photos and suggestions. Everything in it goes away
