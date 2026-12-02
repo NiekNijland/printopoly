@@ -27,13 +27,15 @@ final class HealthServiceTest extends TestCase
     {
         $service = resolve(HealthService::class);
 
-        self::assertSame(HealthStatus::OK, resolve(HealthService::class)->report()->status);
-
+        $fresh = $service->report();
         $this->travel(9)->minutes();
-        self::assertSame(HealthStatus::OK, resolve(HealthService::class)->report()->status);
-
+        $nineMinutes = $service->report();
         $this->travel(2)->minutes();
-        self::assertSame(['queue', 'scheduler'], $service->report()->failing);
+        $elevenMinutes = $service->report();
+
+        self::assertSame(HealthStatus::OK, $fresh->status);
+        self::assertSame(HealthStatus::OK, $nineMinutes->status);
+        self::assertSame(['queue', 'scheduler'], $elevenMinutes->failing);
     }
 
     public function test_a_heartbeat_makes_a_silent_worker_healthy_again(): void
@@ -41,11 +43,13 @@ final class HealthServiceTest extends TestCase
         $service = resolve(HealthService::class);
         $service->report();
         $this->travel(11)->minutes();
-        self::assertSame(HealthStatus::DEGRADED, resolve(HealthService::class)->report()->status);
+        $silent = $service->report();
 
         $this->beatEverything();
+        $beating = $service->report();
 
-        self::assertSame(HealthStatus::OK, resolve(HealthService::class)->report()->status);
+        self::assertSame(HealthStatus::DEGRADED, $silent->status);
+        self::assertSame(HealthStatus::OK, $beating->status);
     }
 
     public function test_a_silent_scheduler_fails_only_the_scheduler(): void
@@ -108,11 +112,6 @@ final class HealthServiceTest extends TestCase
         config(['database.connections.mongodb.dsn' => 'mongodb://127.0.0.1:1', 'printopoly.health.min_free_disk_megabytes' => 1_000_000_000_000]);
 
         self::assertSame(['storage', 'disk', 'database'], resolve(HealthService::class)->report()->failing);
-    }
-
-    public function healthStatus(): HealthStatus
-    {
-        return resolve(HealthService::class)->report()->status;
     }
 
     private function beatEverything(): void
