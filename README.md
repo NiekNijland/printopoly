@@ -68,6 +68,22 @@ De maker van een editie zet een link in de groepsapp; vrienden sturen foto's en 
 
 De foto's staan op de schijf uit `PRINTOPOLY_DISK`. `printopoly:cleanup-boxes` draait dagelijks om 03:45 (scheduler). Het plaatje voor de groepsapp maakt Chrome tijdens het webverzoek zelf op (de printpagina haalt scripts van dezelfde server), dus lokaal heeft `php artisan serve` meer dan één worker nodig (`PHP_CLI_SERVER_WORKERS=4`); in productie doet php-fpm dat al. Na de deploy draait `artisan migrate` voor de indexen.
 
+## Gezondheidscontrole
+
+`GET /health` bewijst dat de app echt werkt; `/up` (Laravel) bewijst alleen dat het framework opstart en blijft voor de deploy. De route heeft geen login, geen sessie en geen cookies, en antwoordt met `Cache-Control: no-store`. Alles gezond geeft 200 met `{"status":"ok"}`. Faalt er iets, dan komt er 503 met `{"status":"degraded","failing":["redis"]}`: alleen de namen van de controles, nooit een hostnaam, versie of foutmelding (die staan in het serverlog). Elke controle is een eigen klasse in `app/Modules/Health/Support/Probes`, loopt hoogstens 2 seconden en kan de rest niet laten crashen.
+
+| Naam | Wat de controle doet | Drempel |
+| --- | --- | --- |
+| `storage` | schrijft en verwijdert een bestand in `storage/logs` en `storage/framework` | schrijven mislukt |
+| `disk` | vrije ruimte van de schijf van `storage` | minder dan 1024 MB vrij (`printopoly.health.min_free_disk_megabytes`) |
+| `database` | MongoDB: `ping` en een echte leesactie, met de gegevens van `DB_*` en 2 seconden time-out | geen antwoord binnen 2 s |
+| `redis` | `PING` op de Redis-verbindingen van de queue en van de cache (alleen als die Redis gebruiken), 2 seconden time-out | geen antwoord binnen 2 s |
+| `cache` | schrijft, leest en wist een sleutel in de standaardcache | de gelezen waarde komt niet terug |
+| `queue` | Horizon werkt: de heartbeat-job loopt door de queues `default` en `pdf` | een heartbeat is ouder dan 10 minuten |
+| `scheduler` | de scheduler draait: `printopoly:heartbeat` schrijft elke minuut een tijdstempel | de heartbeat is ouder dan 10 minuten |
+
+`printopoly:heartbeat` draait elke minuut in de scheduler en zet een `QueueHeartbeatJob` op elke queue. De drempel van 10 minuten is tien keer het interval, zodat een deploy of een herstart van Horizon niet flapt. Een heartbeat die nog nooit gezien is (verse deploy, geleegde cache) telt 10 minuten als gezond, daarna als falend. Valt Redis uit, dan falen ook `cache`, `queue` en `scheduler` zonder dat ze nog proberen te verbinden, zodat het antwoord niet blijft hangen. De route heeft een eigen limiet (`health_per_minute`, 30 per IP).
+
 ## Controles
 
 Elke controle draait in Sail (`./vendor/bin/sail …`):

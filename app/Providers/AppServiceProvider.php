@@ -143,6 +143,7 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('feature-count', static fn (Request $request): Limit => $perMinute('feature_count')->by('feature-count:' . $request->ip()));
         RateLimiter::for('share-image', static fn (Request $request): Limit => $perMinute('share_image')->by('share-image:' . $request->ip()));
         RateLimiter::for('share-image-poll', static fn (Request $request): Limit => $perMinute('share_image_poll')->by('share-image-poll:' . $request->ip()));
+        RateLimiter::for('health', static fn (Request $request): Limit => $perMinute('health')->by('health:' . $request->ip()));
     }
 
     private static function routeText(Request $request, string $parameter): string

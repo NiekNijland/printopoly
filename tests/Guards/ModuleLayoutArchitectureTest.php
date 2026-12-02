@@ -121,7 +121,7 @@ final class ModuleLayoutArchitectureTest extends TestCase
         $table = new ModuleLayoutGuard(new PhpFileInspector(), self::root(), 'app', self::GUIDE)->table();
 
         self::assertSame('app/Modules', $table->moduleRoot);
-        self::assertSame(['Editions', 'Print', 'Boxes', 'Photos', 'Accounts', 'Content', 'Analytics'], $table->modules);
+        self::assertSame(['Editions', 'Print', 'Boxes', 'Photos', 'Accounts', 'Content', 'Analytics', 'Health'], $table->modules);
         self::assertSame('app/Integrations', $table->adapterRoot);
         self::assertSame(['Chrome', 'Poppler', 'Ssr', 'Google'], $table->adapters);
         self::assertSame(['app/Http/Controllers', 'app/Http/Controllers/<Area>/<Noun>', 'app/Http/Middleware', 'app/Http/Requests/<Area>', 'app/Models', 'app/Policies', 'app/Providers', 'app/Support'], array_keys($table->layers));

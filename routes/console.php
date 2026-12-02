@@ -14,3 +14,5 @@ Schedule::command('printopoly:inactive-accounts')->dailyAt('04:00')->onOneServer
 
 // Collection boxes of "Samen maken" go 30 days after their last activity (B123).
 Schedule::command('printopoly:cleanup-boxes')->dailyAt('03:45')->onOneServer()->withoutOverlapping(60);
+
+Schedule::command('printopoly:heartbeat')->everyMinute()->onOneServer()->withoutOverlapping(5);

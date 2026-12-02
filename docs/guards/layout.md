@@ -12,7 +12,7 @@ Domeincode staat in één module per domein. Een adapter naar een extern systeem
 
 | Wortel | Bevat | Leden |
 | --- | --- | --- |
-| `app/Modules/<Domain>` | domeincode, één module per domein | `Editions`, `Print`, `Boxes`, `Photos`, `Accounts`, `Content`, `Analytics` |
+| `app/Modules/<Domain>` | domeincode, één module per domein | `Editions`, `Print`, `Boxes`, `Photos`, `Accounts`, `Content`, `Analytics`, `Health` |
 | `app/Integrations/<System>` | adapters naar een extern systeem, met hun contract | `Chrome`, `Poppler`, `Ssr`, `Google` |
 
 De frameworklaag blijft plat, zoals in een kale Laravel-installatie. `<Area>` is een routegroep, `<Noun>` waar de controller op werkt.
