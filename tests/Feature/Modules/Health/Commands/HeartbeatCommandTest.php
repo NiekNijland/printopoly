@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Modules\Health\Commands;
 
+use App\Modules\Health\Commands\HeartbeatCommand;
 use App\Modules\Health\Jobs\QueueHeartbeatJob;
 use App\Modules\Health\Support\Heartbeats;
 use App\Support\Queue;
@@ -28,6 +29,11 @@ final class HeartbeatCommandTest extends TestCase
         }
 
         QueueFacade::assertPushed(QueueHeartbeatJob::class, count(Queue::cases()));
+    }
+
+    public function test_it_is_registered_under_its_signature(): void
+    {
+        self::assertInstanceOf(HeartbeatCommand::class, Artisan::all()['printopoly:heartbeat']);
     }
 
     public function test_it_is_scheduled_every_minute_on_one_server(): void
