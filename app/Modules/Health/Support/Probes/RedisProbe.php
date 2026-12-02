@@ -46,13 +46,17 @@ final readonly class RedisProbe implements Probe
     private function ping(string $name): void
     {
         $config = Config::array('database.redis.' . $name);
-        $url = is_string($config['url'] ?? null) && $config['url'] !== '' ? parse_url($config['url']) : false;
-        $source = is_array($url) ? $url : $config;
-        $host = $this->text($source['host'] ?? null, '127.0.0.1');
-        $port = (int) $this->text($source['port'] ?? null, '6379');
-        $username = $this->text($source['username'] ?? $source['user'] ?? null, '');
-        $password = $this->text($source['password'] ?? $source['pass'] ?? null, '');
-        $database = (int) $this->text($config['database'] ?? null, '0');
+        $setting = static function (string $key, string $default) use ($config): string {
+            $value = $config[$key] ?? null;
+
+            return is_string($value) || is_int($value) ? (string) $value : $default;
+        };
+        $url = parse_url($setting('url', ''));
+        $source = is_array($url) ? $url : [];
+        $host = $source['host'] ?? $setting('host', '127.0.0.1');
+        $port = $source['port'] ?? (int) $setting('port', '6379');
+        $username = $source['user'] ?? $setting('username', '');
+        $password = $source['pass'] ?? $setting('password', '');
         $seconds = (float) Config::integer('printopoly.health.timeout_seconds');
 
         $redis = new Redis();
@@ -63,13 +67,8 @@ final readonly class RedisProbe implements Probe
             $redis->auth($username === '' ? $password : [$username, $password]);
         }
 
-        $redis->select($database);
+        $redis->select((int) $setting('database', '0'));
         $redis->ping();
         $redis->close();
-    }
-
-    private function text(mixed $value, string $default): string
-    {
-        return is_string($value) || is_int($value) ? (string) $value : $default;
     }
 }
