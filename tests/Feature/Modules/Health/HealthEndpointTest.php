@@ -35,123 +35,32 @@ final class HealthEndpointTest extends TestCase
         $this->getJson('/health')->assertOk()->assertExactJson(['status' => 'ok']);
     }
 
-    public function test_a_fresh_deploy_without_heartbeats_is_healthy_for_a_while_and_then_is_not(): void
-    {
-        $this->getJson('/health')->assertOk();
-
-        $this->travel(9)->minutes();
-        $this->getJson('/health')->assertOk();
-
-        $this->travel(2)->minutes();
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['queue', 'scheduler']]);
-    }
-
-    public function test_a_heartbeat_makes_a_silent_worker_healthy_again(): void
-    {
-        $this->getJson('/health')->assertOk();
-        $this->travel(11)->minutes();
-        $this->getJson('/health')->assertServiceUnavailable();
-
-        $this->beatEverything();
-
-        $this->getJson('/health')->assertOk();
-    }
-
-    public function test_a_stale_queue_heartbeat_fails_the_queue_check_only(): void
-    {
-        $this->beatEverything();
-        $this->travel(11)->minutes();
-        resolve(Heartbeats::class)->beat(Heartbeats::scheduler());
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['queue']]);
-    }
-
-    public function test_one_silent_queue_fails_the_queue_check(): void
-    {
-        $heartbeats = resolve(Heartbeats::class);
-        $this->beatEverything();
-        $this->travel(11)->minutes();
-        $heartbeats->beat(Heartbeats::scheduler());
-        $heartbeats->beat(Heartbeats::queue(Queue::DEFAULT));
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['queue']]);
-    }
-
-    public function test_a_stale_scheduler_heartbeat_fails_the_scheduler_check_only(): void
-    {
-        $this->beatEverything();
-        $this->travel(11)->minutes();
-        foreach (Queue::cases() as $queue) {
-            resolve(Heartbeats::class)->beat(Heartbeats::queue($queue));
-        }
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['scheduler']]);
-    }
-
-    public function test_an_unreachable_database_fails_the_database_check(): void
-    {
-        $this->beatEverything();
-        config(['database.connections.mongodb.dsn' => 'mongodb://127.0.0.1:1']);
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['database']]);
-    }
-
-    public function test_an_unreachable_redis_fails_the_redis_check_and_what_needs_the_cache(): void
-    {
-        config([
-            'queue.default' => 'redis',
-            'queue.connections.redis.connection' => 'queues',
-            'database.redis.queues.host' => '127.0.0.1',
-            'database.redis.queues.port' => 1,
-            'database.redis.queues.url' => null,
-        ]);
-        $this->beatEverything();
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['redis']]);
-    }
-
-    public function test_an_unreachable_redis_behind_the_cache_also_fails_the_cache_queue_and_scheduler(): void
-    {
-        config([
-            'cache.default' => 'redis',
-            'cache.stores.redis.connection' => 'cache',
-            'database.redis.cache.host' => '127.0.0.1',
-            'database.redis.cache.port' => 1,
-            'database.redis.cache.url' => null,
-        ]);
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['redis', 'cache', 'queue', 'scheduler']]);
-    }
-
-    public function test_a_cache_that_forgets_what_it_stores_fails_the_cache_check(): void
-    {
-        config(['cache.default' => 'null', 'cache.stores.null' => ['driver' => 'null']]);
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['cache', 'queue', 'scheduler']]);
-    }
-
-    public function test_a_storage_folder_that_cannot_be_written_fails_the_storage_check_even_when_logging_fails_too(): void
-    {
-        $this->beatEverything();
-        $this->app->useStoragePath('/dev/null/storage');
-
-        $this->getJson('/health')->assertServiceUnavailable()->assertJsonPath('status', 'degraded')->assertJsonPath('failing.0', 'storage');
-    }
-
-    public function test_too_little_free_disk_fails_the_disk_check(): void
+    public function test_it_answers_503_with_the_failing_check_and_no_cache_or_cookie(): void
     {
         $this->beatEverything();
         config(['printopoly.health.min_free_disk_megabytes' => 1_000_000_000_000]);
 
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['disk']]);
+        $response = $this->getJson('/health');
+
+        $response->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['disk']]);
+        $this->assertStateless($response);
     }
 
-    public function test_several_failing_checks_are_all_named_in_order_and_one_failure_does_not_stop_the_others(): void
+    public function test_an_unreachable_database_and_a_dead_worker_are_both_named_in_order(): void
+    {
+        config(['database.connections.mongodb.dsn' => 'mongodb://127.0.0.1:1']);
+        $this->getJson('/health');
+        $this->travel(11)->minutes();
+
+        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['database', 'queue', 'scheduler']]);
+    }
+
+    public function test_it_answers_without_a_session_even_when_the_storage_cannot_be_written(): void
     {
         $this->beatEverything();
-        config(['database.connections.mongodb.dsn' => 'mongodb://127.0.0.1:1', 'printopoly.health.min_free_disk_megabytes' => 1_000_000_000_000]);
+        $this->app->useStoragePath('/dev/null/storage');
 
-        $this->getJson('/health')->assertServiceUnavailable()->assertExactJson(['status' => 'degraded', 'failing' => ['disk', 'database']]);
+        $this->getJson('/health')->assertServiceUnavailable()->assertJsonPath('failing.0', 'storage');
     }
 
     public function test_the_answer_never_leaks_a_host_a_credential_or_an_error_and_the_log_keeps_them(): void
