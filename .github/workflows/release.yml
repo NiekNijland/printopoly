@@ -1,27 +1,22 @@
 name: Release
 
 on:
-  push:
+  workflow_run:
+    workflows: [Kit checks]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  checks:
-    name: Kit checks
-    uses: ./.github/workflows/kit-checks.yml
-    secrets: inherit
-
   build:
     name: Build production artifact
-    needs: checks
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -54,10 +49,12 @@ jobs:
 
       - name: Resolve build identity
         id: identity
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           sha="$(git -C app rev-parse HEAD)"
-          [ "$sha" = "$GITHUB_SHA" ] || { echo "Checkout is $sha, run is for $GITHUB_SHA" >&2; exit 1; }
+          [ "$sha" = "$TESTED_SHA" ] || { echo "main is at $sha, but Kit checks tested $TESTED_SHA. The Kit checks run for $sha releases it." >&2; exit 1; }
           build_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           {
             echo "sha=$sha"
