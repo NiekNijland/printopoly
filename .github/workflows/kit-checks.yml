@@ -3,8 +3,7 @@ name: Kit checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-  push:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: '17 3 * * *'
     - cron: '23 4 * * 0'
